@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MediNotify - Dashboard</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 0;
+        padding: 20px;
+        background: linear-gradient(to right, #ffdde1, #ee9ca7);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+      }
+
+      .container {
+        max-width: 900px;
+        background-color: #ffffff;
+        padding: 25px;
+        border-radius: 10px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+        position: relative;
+        text-align: center;
+      }
+
+      body::before {
+        content: "⚕️ + 💊 + 🏥 + 🩺";
+        position: absolute;
+        font-size: 100px;
+        opacity: 0.05;
+        top: 20%;
+        left: 10%;
+        pointer-events: none;
+      }
+
+      h2 {
+        text-align: center;
+        color: #333;
+      }
+
+      form {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin-bottom: 20px;
+      }
+
+      input,
+      select,
+      button {
+        padding: 10px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        font-size: 16px;
+        width: 100%;
+      }
+
+      button {
+        background-color: #1976d2;
+        color: white;
+        cursor: pointer;
+        transition: background 0.3s;
+      }
+
+      button:hover {
+        background-color: #1558a3;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 20px;
+      }
+
+      th,
+      td {
+        padding: 12px;
+        text-align: center;
+        border: 1px solid #ddd;
+      }
+
+      th {
+        background-color: #1976d2;
+        color: white;
+      }
+
+      .delete-btn {
+        background-color: red;
+        color: white;
+        padding: 6px 10px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        transition: background 0.3s;
+      }
+
+      .delete-btn:hover {
+        background-color: #c82333;
+      }
+
+      /* Chatbot Styles */
+      #chatbot {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        width: 300px;
+        height: 400px;
+        background: white;
+        border-radius: 10px;
+        box-shadow: 0 0 10px rgba(0, 0, 0, 0.2);
+        display: flex;
+        flex-direction: column;
+        font-family: Arial;
+        z-index: 1000;
+      }
+
+      #chat-header {
+        background: #1976d2;
+        color: white;
+        padding: 10px;
+        text-align: center;
+        font-weight: bold;
+      }
+
+      #chat-body {
+        flex: 1;
+        padding: 10px;
+        overflow-y: auto;
+      }
+
+      #chat-input-container {
+        display: flex;
+        border-top: 1px solid #ddd;
+      }
+
+      #chat-input {
+        flex: 1;
+        padding: 10px;
+        border: none;
+        border-right: 1px solid #ddd;
+      }
+
+      #chat-input:focus {
+        outline: none;
+      }
+
+      #chat-input-container button {
+        padding: 10px;
+        background: #1976d2;
+        color: white;
+        border: none;
+        cursor: pointer;
+      }
+
+      .chat-msg {
+        margin: 5px 0;
+      }
+
+      .user-msg {
+        text-align: right;
+        color: #1976d2;
+      }
+
+      .bot-msg {
+        text-align: left;
+        color: #333;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h2>Welcome to MediNotify</h2>
+      <form id="medicineForm">
+        <input
+          type="text"
+          id="medicineName"
+          placeholder="Medicine Name"
+          required
+        />
+        <input type="text" id="dosage" placeholder="Dosage" required />
+        <input type="time" id="exactTime" required />
+        <select id="startDay" required>
+          <option value="Sunday">Sunday</option>
+          <option value="Monday">Monday</option>
+          <option value="Tuesday">Tuesday</option>
+          <option value="Wednesday">Wednesday</option>
+          <option value="Thursday">Thursday</option>
+          <option value="Friday">Friday</option>
+          <option value="Saturday">Saturday</option>
+        </select>
+        <select id="endDay" required>
+          <option value="Sunday">Sunday</option>
+          <option value="Monday">Monday</option>
+          <option value="Tuesday">Tuesday</option>
+          <option value="Wednesday">Wednesday</option>
+          <option value="Thursday">Thursday</option>
+          <option value="Friday">Friday</option>
+          <option value="Saturday">Saturday</option>
+        </select>
+        <button type="submit">Add Medicine</button>
+      </form>
+
+      <table id="scheduleTable">
+        <thead>
+          <tr>
+            <th>Medicine Name</th>
+            <th>Dosage</th>
+            <th>Exact Time</th>
+            <th>Start Day</th>
+            <th>End Day</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+
+    <!-- CHATBOT UI -->
+    <div id="chatbot">
+      <div id="chat-header">💬 MediBot</div>
+      <div id="chat-body"></div>
+      <div id="chat-input-container">
+        <input
+          type="text"
+          id="chat-input"
+          placeholder="Ask about your medicine..."
+        />
+        <button onclick="sendChat()">Send</button>
+      </div>
+    </div>
+
+    <script>
+      let userData;
+      let medicineData = [];
+
+      document.addEventListener("DOMContentLoaded", () => {
+        userData = JSON.parse(localStorage.getItem("userData"));
+
+        const fetchData = async () => {
+          try {
+            const res = await fetch(
+              `http://localhost:3000/get-medicines?email=${userData.email}`
+            );
+            const data = await res.json();
+            medicineData = data;
+            data.forEach(addRow);
+          } catch (e) {
+            console.error("Error fetching medicines:", e);
+          }
+        };
+
+        fetchData();
+      });
+
+      document
+        .getElementById("medicineForm")
+        .addEventListener("submit", async (e) => {
+          e.preventDefault();
+
+          const med = {
+            email: userData.email,
+            medicineName: document.getElementById("medicineName").value,
+            dosage: document.getElementById("dosage").value,
+            exactTime: document.getElementById("exactTime").value,
+            startDay: document.getElementById("startDay").value,
+            endDay: document.getElementById("endDay").value,
+          };
+
+          try {
+            const res = await fetch("http://localhost:3000/save", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(med),
+            });
+            const result = await res.json();
+            if (result.success) {
+              med.id = result.id;
+              medicineData.push(med);
+              addRow(med);
+              alert("Medicine added successfully!");
+            }
+          } catch (err) {
+            alert("Failed to save medicine.");
+          }
+
+          document.getElementById("medicineForm").reset();
+        });
+
+      function addRow(med) {
+        const tableBody = document.getElementById("tableBody");
+        const row = tableBody.insertRow();
+        row.innerHTML = `
+        <td>${med.medicineName}</td>
+        <td>${med.dosage}</td>
+        <td>${med.exactTime}</td>
+        <td>${med.startDay}</td>
+        <td>${med.endDay}</td>
+        <td><button class="delete-btn" onclick="deleteMedicine(this)" data-id="${med.id}">Delete</button></td>
+      `;
+      }
+
+      async function deleteMedicine(button) {
+        const row = button.parentElement.parentElement;
+        const id = button.getAttribute("data-id");
+
+        try {
+          const res = await fetch("http://localhost:3000/delete", {
+            method: "DELETE",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id }),
+          });
+          const data = await res.json();
+          if (data.success) {
+            row.remove();
+            medicineData = medicineData.filter((m) => m.id !== id);
+            alert("Deleted successfully");
+          }
+        } catch (e) {
+          alert("Delete failed.");
+        }
+      }
+
+      // Chatbot Functions
+      function sendChat() {
+        const input = document.getElementById("chat-input");
+        const msg = input.value.trim();
+        if (!msg) return;
+        addChatMessage("user", msg);
+        input.value = "";
+
+        const reply = generateBotReply(msg);
+        setTimeout(() => addChatMessage("bot", reply), 500);
+      }
+
+      function addChatMessage(sender, text) {
+        const chatBody = document.getElementById("chat-body");
+        const div = document.createElement("div");
+        div.className =
+          "chat-msg " + (sender === "user" ? "user-msg" : "bot-msg");
+        div.textContent = text;
+        chatBody.appendChild(div);
+        chatBody.scrollTop = chatBody.scrollHeight;
+      }
+
+      function generateBotReply(msg) {
+        msg = msg.toLowerCase();
+
+        if (medicineData.length === 0) {
+          return "You have no saved medicines yet.";
+        }
+
+        if (msg.includes("what") && msg.includes("medicine")) {
+          return (
+            "You are currently taking: " +
+            medicineData.map((m) => m.medicineName).join(", ")
+          );
+        }
+
+        for (let med of medicineData) {
+          if (msg.includes(med.medicineName.toLowerCase())) {
+            return `💊 "${med.medicineName}": Take ${med.dosage} at ${med.exactTime}, from ${med.startDay} to ${med.endDay}.`;
+          }
+        }
+
+        return "Sorry, I didn't understand. Try asking 'What medicines am I taking?' or mention the medicine name.";
+      }
+    </script>
+  </body>
+</html>
